@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1st & 10 NFL Math!</title>
+    <!-- Tailwind CSS for responsive layout and crisp styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka for friendly, sporty, readable kid-friendly typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Tone.js for fun stadium sound effects without external audio files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti for Touchdown and First Down celebrations -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        /* Custom styling for stadium feel, smooth animations, and field details */
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        .scoreboard-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Realistic Turf Pattern */
+        .turf-field {
+            background-color: #16a34a;
+            background-image: repeating-linear-gradient(
+                90deg,
+                #16a34a 0%,
+                #16a34a 10%,
+                #15803d 10%,
+                #15803d 20%
+            );
+            box-shadow: inset 0 4px 15px rgba(0, 0, 0, 0.35);
+        }
+
+        /* Glowing Scrimmage & First Down Markers */
+        .line-of-scrimmage {
+            background-color: #38bdf8;
+            box-shadow: 0 0 10px 2px rgba(56, 189, 248, 0.9);
+            transition: left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .first-down-line {
+            background-color: #facc15;
+            box-shadow: 0 0 12px 3px rgba(250, 204, 21, 0.95);
+            transition: left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Smooth Football Movement & Bounce */
+        .football-marker {
+            transition: left 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.3s ease;
+            filter: drop-shadow(0 6px 6px rgba(0,0,0,0.5));
+        }
+
+        .football-bounce {
+            animation: bounceBall 0.6s ease;
+        }
+
+        @keyframes bounceBall {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -85%) scale(1.25) rotate(15deg); }
+        }
+
+        /* Tactile Arcade Buttons */
+        .game-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+        }
+        .game-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+        .game-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Shake animation for gentle incorrect answer feedback */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .shake {
+            animation: gentleShake 0.35s ease-in-out;
+        }
+
+        /* Pulse animation for the snap/outcome reveal */
+        @keyframes snapPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+        .snap-pulse {
+            animation: snapPulse 0.45s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 sm:p-4">
+
+    <!-- HEADER: Title & Global Settings -->
+    <header class="max-w-5xl w-full mx-auto bg-slate-800/90 border-2 border-slate-700 rounded-2xl p-3 mb-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="bg-amber-400 text-slate-900 p-2 rounded-xl font-bold text-xl sm:text-2xl shadow-inner">
+                🏈
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-wide text-white leading-tight">1st & 10 NFL Math: 2-Player Showdown</h1>
+                <p class="text-xs sm:text-sm text-slate-300">Call smart plays, solve the yardage math, and outscore your rival!</p>
+            </div>
+        </div>
+
+        <!-- Settings & New Game Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Toggle 1st Down Target Practice (+10 Check) -->
+            <button id="toggleTargetBtn" onclick="toggleFirstDownQuiz()" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 transition">
+                🎯 +10 Target Quiz: ON
+            </button>
+
+            <!-- Toggle Sound -->
+            <button id="soundBtn" onclick="toggleSound()" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-700 hover:bg-slate-600 text-white border border-slate-500 transition">
+                🔊 Sound: ON
+            </button>
+
+            <!-- Open Setup / Rematch Modal -->
+            <button onclick="openSetupModal()" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 border border-amber-200 transition">
+                ⚙️ Setup / Reset
+            </button>
+        </div>
+    </header>
+
+    <!-- PRE-GAME / TEAM CUSTOMIZATION MODAL -->
+    <div id="setupModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+        <div class="bg-slate-800 border-4 border-slate-600 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl text-center">
+            <div class="text-4xl sm:text-5xl mb-2">🏟️🏈</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-1">2-Player Kickoff Setup</h2>
+            <p class="text-sm text-slate-300 mb-5">Pick your teams and game length to hit the field!</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5 text-left">
+                <!-- Player 1 Card -->
+                <div class="bg-slate-900/90 border-2 border-blue-500/60 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-blue-400">Player 1</span>
+                        <span id="p1PreviewBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-600 text-white">BLUE BLITZ</span>
+                    </div>
+                    <input id="p1NameInput" type="text" maxlength="16" value="Blue Blitz" oninput="updateSetupPreviews()"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-white font-bold text-base mb-3 focus:outline-none focus:border-blue-400" placeholder="Team 1 Name">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-400 font-semibold">Color:</span>
+                        <button type="button" onclick="selectSetupColor(1, 'blue')" class="w-6 h-6 rounded-full bg-blue-600 border-2 border-white hover:scale-110 transition"></button>
+                        <button type="button" onclick="selectSetupColor(1, 'emerald')" class="w-6 h-6 rounded-full bg-emerald-600 border-2 border-white hover:scale-110 transition"></button>
+                        <button type="button" onclick="selectSetupColor(1, 'purple')" class="w-6 h-6 rounded-full bg-purple-600 border-2 border-white hover:scale-110 transition"></button>
+                        <button type="button" onclick="selectSetupColor(1, 'sky')" class="w-6 h-6 rounded-full bg-sky-500 border-2 border-white hover:scale-110 transition"></button>
+                    </div>
+                </div>
+
+                <!-- Player 2 Card -->
+                <div class="bg-slate-900/90 border-2 border-red-500/60 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-red-400">Player 2</span>
+                        <span id="p2PreviewBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white">RED ROCKETS</span>
+                    </div>
+                    <input id="p2NameInput" type="text" maxlength="16" value="Red Rockets" oninput="updateSetupPreviews()"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-white font-bold text-base mb-3 focus:outline-none focus:border-red-400" placeholder="Team 2 Name">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-400 font-semibold">Color:</span>
+                        <button type="button" onclick="selectSetupColor(2, 'red')" class="w-6 h-6 rounded-full bg-red-600 border-2 border-white hover:scale-110 transition"></button>
+                        <button type="button" onclick="selectSetupColor(2, 'amber')" class="w-6 h-6 rounded-full bg-amber-500 border-2 border-white hover:scale-110 transition"></button>
+                        <button type="button" onclick="selectSetupColor(2, 'orange')" class="w-6 h-6 rounded-full bg-orange-600 border-2 border-white hover:scale-110 transition"></button>
+                        <button type="button" onclick="selectSetupColor(2, 'pink')" class="w-6 h-6 rounded-full bg-pink-600 border-2 border-white hover:scale-110 transition"></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game Length Selector -->
+            <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-3 mb-6">
+                <label class="block text-xs uppercase font-bold text-slate-400 mb-2">Choose Game Length</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" id="lenBtn_drives2" onclick="selectGameLength('drives2')" class="len-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 text-white border-2 border-emerald-300">
+                        ⚡ 2 Drives Each
+                    </button>
+                    <button type="button" id="lenBtn_drives3" onclick="selectGameLength('drives3')" class="len-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 text-slate-300 border-2 border-slate-600 hover:bg-slate-700">
+                        🏈 3 Drives Each
+                    </button>
+                    <button type="button" id="lenBtn_target14" onclick="selectGameLength('target14')" class="len-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 text-slate-300 border-2 border-slate-600 hover:bg-slate-700">
+                        🏆 First to 14 Pts
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="startMatchFromSetup()" class="game-btn w-full sm:w-auto bg-gradient-to-r from-emerald-400 to-green-500 text-slate-950 font-extrabold text-xl px-10 py-4 rounded-2xl border-2 border-emerald-200">
+                KICKOFF! 🏈
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN GAME ARENA -->
+    <main class="max-w-5xl w-full mx-auto flex-grow flex flex-col gap-3">
+
+        <!-- 2-PLAYER STADIUM SCOREBOARD HUD -->
+        <section class="grid grid-cols-2 sm:grid-cols-12 gap-2 sm:gap-3 bg-slate-900 border-4 border-slate-700 rounded-2xl p-2.5 sm:p-3 shadow-xl items-stretch">
+            <!-- Player 1 Score Box -->
+            <div id="p1ScoreCard" class="col-span-1 sm:col-span-3 bg-blue-700 rounded-xl p-2 text-center flex flex-col justify-between border-4 border-amber-300 transition-all">
+                <div class="flex items-center justify-between text-[11px] font-extrabold text-white/90 px-1">
+                    <span>P1</span>
+                    <span id="p1PossessionPill" class="bg-amber-300 text-slate-950 px-1.5 py-0.2 rounded-full text-[10px]">🏈 BALL</span>
+                </div>
+                <span id="p1NameDisplay" class="text-xs sm:text-sm uppercase tracking-wider font-extrabold text-white truncate">BLUE BLITZ</span>
+                <span id="p1ScoreDisplay" class="scoreboard-font text-3xl sm:text-4xl font-extrabold text-white leading-none my-0.5">0</span>
+                <span id="p1DrivesDisplay" class="text-[10px] text-white/80 font-bold">Drive 1 of 2</span>
+            </div>
+
+            <!-- Center Game Situation (Down & Distance + Ball Spot + 1st Down Line) -->
+            <div class="col-span-2 sm:col-span-6 order-first sm:order-none grid grid-cols-3 gap-2">
+                <!-- Down & Distance -->
+                <div class="bg-slate-800 rounded-xl p-2 text-center border border-slate-700 flex flex-col justify-center">
+                    <span class="text-[10px] sm:text-xs uppercase text-slate-400 font-bold">Down</span>
+                    <span id="downDisplay" class="scoreboard-font text-xl sm:text-2xl font-extrabold text-amber-400">1st & 10</span>
+                    <span id="yardsToGoHelper" class="text-[11px] text-slate-300">Need 10 yds</span>
+                </div>
+
+                <!-- Current Ball Spot -->
+                <div class="bg-slate-800 rounded-xl p-2 text-center border border-slate-700 flex flex-col justify-center">
+                    <span class="text-[10px] sm:text-xs uppercase text-sky-400 font-bold">Ball Spot</span>
+                    <span id="ballSpotDisplay" class="scoreboard-font text-xl sm:text-2xl font-extrabold text-sky-300">20</span>
+                    <span class="text-[11px] text-slate-300">Blue Line</span>
+                </div>
+
+                <!-- 1st Down Target -->
+                <div class="bg-slate-800 rounded-xl p-2 text-center border border-slate-700 flex flex-col justify-center">
+                    <span class="text-[10px] sm:text-xs uppercase text-yellow-400 font-bold">1st Down</span>
+                    <span id="targetLineDisplay" class="scoreboard-font text-xl sm:text-2xl font-extrabold text-yellow-300">30</span>
+                    <span class="text-[11px] text-slate-300">Yellow Line</span>
+                </div>
+            </div>
+
+            <!-- Player 2 Score Box -->
+            <div id="p2ScoreCard" class="col-span-1 sm:col-span-3 bg-red-700 rounded-xl p-2 text-center flex flex-col justify-between border-4 border-transparent opacity-80 transition-all">
+                <div class="flex items-center justify-between text-[11px] font-extrabold text-white/90 px-1">
+                    <span>P2</span>
+                    <span id="p2PossessionPill" class="hidden bg-amber-300 text-slate-950 px-1.5 py-0.2 rounded-full text-[10px]">🏈 BALL</span>
+                </div>
+                <span id="p2NameDisplay" class="text-xs sm:text-sm uppercase tracking-wider font-extrabold text-white truncate">RED ROCKETS</span>
+                <span id="p2ScoreDisplay" class="scoreboard-font text-3xl sm:text-4xl font-extrabold text-white leading-none my-0.5">0</span>
+                <span id="p2DrivesDisplay" class="text-[10px] text-white/80 font-bold">Drive 0 of 2</span>
+            </div>
+        </section>
+
+        <!-- ACTIVE POSSESSION BANNER -->
+        <div id="possessionBanner" class="bg-blue-700 border-2 border-white/30 rounded-xl py-1.5 px-4 text-center shadow-md flex items-center justify-center gap-2 transition-colors">
+            <span class="text-lg">🏈</span>
+            <span id="possessionBannerText" class="font-extrabold text-sm sm:text-base uppercase tracking-wider text-white">
+                PLAYER 1 (BLUE BLITZ) ON OFFENSE — DRIVE 1
+            </span>
+        </div>
+
+        <!-- VISUAL 100-YARD NUMBER LINE FOOTBALL FIELD -->
+        <section class="bg-slate-800 border-4 border-slate-700 rounded-2xl p-3 sm:p-4 shadow-2xl">
+            <!-- Top Number Line Legend -->
+            <div class="flex justify-between items-center text-xs sm:text-sm font-bold mb-1 px-1">
+                <span class="text-slate-300">⬅️ 0 (Own Endzone)</span>
+                <div class="flex items-center gap-3">
+                    <span class="flex items-center gap-1 text-sky-300"><span class="inline-block w-3 h-3 rounded-full bg-sky-400"></span> Ball Spot</span>
+                    <span class="flex items-center gap-1 text-yellow-300"><span class="inline-block w-3 h-3 rounded-full bg-yellow-400"></span> 1st Down Line</span>
+                </div>
+                <span class="text-emerald-300">100 (TOUCHDOWN!) ➡️</span>
+            </div>
+
+            <!-- Field Wrapper -->
+            <div class="relative w-full h-32 sm:h-40 rounded-xl overflow-hidden border-4 border-white flex shadow-inner">
+                <!-- Left Endzone (0) -->
+                <div id="leftEndzone" class="w-[8%] bg-blue-700 border-r-4 border-white flex items-center justify-center transition-colors">
+                    <span id="leftEndzoneText" class="text-white font-extrabold text-[10px] sm:text-xs tracking-widest -rotate-90 whitespace-nowrap">HOME</span>
+                </div>
+
+                <!-- Playing Field (0 to 100 Number Line) -->
+                <div id="playingField" class="relative w-[84%] h-full turf-field">
+                    <!-- Yard Lines & Numbers generated cleanly by JS -->
+                    <div id="yardLinesContainer" class="absolute inset-0 pointer-events-none"></div>
+
+                    <!-- Visual Preview Jump Arc (Shows where the play is going!) -->
+                    <div id="playPreviewBar" class="hidden absolute top-1/2 -translate-y-1/2 h-4 bg-white/40 border-2 border-dashed border-white rounded-full z-10 transition-all duration-300"></div>
+
+                    <!-- Line of Scrimmage (Blue Glowing Line) -->
+                    <div id="scrimmageLine" class="line-of-scrimmage absolute top-0 bottom-0 w-1.5 -translate-x-1/2 z-10" style="left: 20%;"></div>
+
+                    <!-- First Down Target Line (Yellow Glowing Line) -->
+                    <div id="firstDownLine" class="first-down-line absolute top-0 bottom-0 w-1.5 -translate-x-1/2 z-10" style="left: 30%;"></div>
+
+                    <!-- Football Marker -->
+                    <div id="footballIcon" class="football-marker absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center" style="left: 20%;">
+                        <span class="text-3xl sm:text-4xl select-none">🏈</span>
+                        <span id="ballBadge" class="bg-slate-900/90 text-white scoreboard-font text-xs font-extrabold px-2 py-0.5 rounded-full border border-sky-400 -mt-1">
+                            20
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Right Endzone (100 - Touchdown Zone) -->
+                <div id="rightEndzone" class="w-[8%] bg-blue-700 border-l-4 border-white flex items-center justify-center transition-colors">
+                    <span class="text-amber-300 font-extrabold text-[10px] sm:text-xs tracking-widest rotate-90 whitespace-nowrap">TOUCHDOWN</span>
+                </div>
+            </div>
+
+            <!-- Number Line Ruler Ticks Below Field for Easy Counting -->
+            <div class="flex justify-between px-[8%] pt-1.5 text-[11px] sm:text-xs scoreboard-font font-bold text-slate-300">
+                <span>0</span>
+                <span>10</span>
+                <span>20</span>
+                <span>30</span>
+                <span>40</span>
+                <span class="text-amber-300">50</span>
+                <span>60</span>
+                <span>70</span>
+                <span>80</span>
+                <span>90</span>
+                <span class="text-emerald-400">100</span>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE COACH'S PLAYBOOK & MATH ZONE -->
+        <section id="actionZone" class="bg-slate-800/95 border-2 border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xl flex-grow flex flex-col justify-center items-center text-center min-h-[260px]">
+
+            <!-- STATE 1: STRATEGIC PLAYBOOK (4 Risk-Reward Plays + 4th Down Options) -->
+            <div id="playCallPanel" class="w-full max-w-4xl">
+                <div id="statusBanner" class="mb-3 px-4 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 inline-block">
+                    <span id="statusMessage" class="text-sm sm:text-base font-bold text-amber-300">
+                        Coach, choose a play! Safer plays gain steady yards; risky plays can go huge or backfire!
+                    </span>
+                </div>
+
+                <!-- 4th Down Special Coaching Bar (Appears only on 4th Down!) -->
+                <div id="fourthDownBar" class="hidden mb-4 bg-amber-950/60 border-2 border-amber-400 rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="text-left">
+                        <span class="text-xs uppercase font-extrabold text-amber-300 tracking-wider">⚠️ 4th Down Decision!</span>
+                        <p id="fourthDownHint" class="text-xs sm:text-sm text-slate-200">Go for the 1st down below, kick a Field Goal (+3 pts), or Punt to push your rival back!</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button id="kickFgBtn" onclick="attemptFieldGoal()" class="game-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-emerald-200">
+                            🥅 Kick FG (<span id="fgOddsLabel">75%</span>)
+                        </button>
+                        <button id="puntBtn" onclick="executePunt()" class="game-btn bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-sky-200">
+                            🦶 Punt Ball
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Strategic Risk-Reward Play Cards -->
+                <div id="playbookGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Populated dynamically with the 4 strategic plays -->
+                </div>
+            </div>
+
+            <!-- STATE 1.5: PLAY SNAP / RANDOMNESS REVEAL ANIMATION -->
+            <div id="snapRevealPanel" class="hidden w-full max-w-xl py-4">
+                <div id="snapSpinnerIcon" class="text-5xl sm:text-6xl mb-3 snap-pulse">🏈</div>
+                <h2 id="snapHeadline" class="text-xl sm:text-2xl font-extrabold text-amber-300 mb-1">HUT! HUT! HIKE!</h2>
+                <p id="snapSubtext" class="text-sm sm:text-base text-slate-300">Running the play...</p>
+            </div>
+
+            <!-- STATE 2: SOLVE THE MATH PLAY (Interactive Equation Helper) -->
+            <div id="mathSolvePanel" class="hidden w-full max-w-2xl">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-950 border border-indigo-400 text-indigo-200 text-sm font-bold mb-2">
+                    <span id="playIcon">🏃‍♂️</span>
+                    <span id="playDescription">Power Dive: +4 Yards!</span>
+                </div>
+
+                <h2 id="mathPromptTitle" class="text-xl sm:text-2xl font-bold text-white mb-3">
+                    Where does the ball land?
+                </h2>
+
+                <!-- Big Visual Equation Box -->
+                <div class="bg-slate-900 border-2 border-slate-600 rounded-2xl p-4 mb-4 inline-flex items-center justify-center gap-3 sm:gap-5 shadow-inner">
+                    <div class="flex flex-col items-center">
+                        <span class="text-[11px] uppercase text-sky-400 font-bold">Start</span>
+                        <span id="eqStart" class="scoreboard-font text-3xl sm:text-5xl font-extrabold text-sky-300">20</span>
+                    </div>
+
+                    <span id="eqOperator" class="scoreboard-font text-3xl sm:text-5xl font-extrabold text-amber-400">+</span>
+
+                    <div class="flex flex-col items-center">
+                        <span id="eqChangeLabel" class="text-[11px] uppercase text-emerald-400 font-bold">Gain</span>
+                        <span id="eqChange" class="scoreboard-font text-3xl sm:text-5xl font-extrabold text-emerald-300">4</span>
+                    </div>
+
+                    <span class="scoreboard-font text-3xl sm:text-5xl font-extrabold text-slate-400">=</span>
+
+                    <div class="flex flex-col items-center">
+                        <span class="text-[11px] uppercase text-yellow-400 font-bold">New Spot</span>
+                        <span id="eqAnswerBox" class="scoreboard-font text-3xl sm:text-5xl font-extrabold text-yellow-300 bg-slate-800 px-4 py-1 rounded-xl border-2 border-dashed border-yellow-400">?</span>
+                    </div>
+                </div>
+
+                <!-- Visual Number Line Step Helper Hint -->
+                <div id="countingHelper" class="text-sm sm:text-base text-slate-300 mb-4 bg-slate-900/60 px-4 py-2 rounded-xl border border-slate-700">
+                    💡 Tip: Start at <strong class="text-sky-300">20</strong> and count forward <strong class="text-emerald-300">4</strong> steps!
+                </div>
+
+                <!-- Multiple Choice Answer Buttons -->
+                <div id="answerButtonsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-xl mx-auto">
+                    <!-- 4 big friendly buttons generated dynamically -->
+                </div>
+
+                <!-- Encouraging Feedback Message -->
+                <p id="mathFeedback" class="mt-3 text-base font-bold min-h-[24px] text-amber-300"></p>
+            </div>
+
+            <!-- STATE 3: CELEBRATION / DRIVE RESULT / EXTRA POINT / GAME OVER -->
+            <div id="driveResultPanel" class="hidden w-full max-w-xl py-2">
+                <div id="resultEmoji" class="text-5xl sm:text-6xl mb-2">🎉</div>
+                <h2 id="resultTitle" class="text-2xl sm:text-4xl font-extrabold text-amber-300 mb-2">FIRST DOWN!</h2>
+                <p id="resultSubtitle" class="text-base sm:text-lg text-slate-200 mb-5">Awesome math! You moved the chains and earned a fresh set of 4 downs.</p>
+
+                <!-- Extra Point Option Buttons (Shown after a Touchdown!) -->
+                <div id="extraPointChoices" class="hidden flex flex-col sm:flex-row items-center justify-center gap-3 mb-2">
+                    <button onclick="attemptExtraPoint('kick')" class="game-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base sm:text-lg px-6 py-3.5 rounded-2xl border-2 border-emerald-200">
+                        🥅 Kick Extra Point (+1 Pt • 90% Safe)
+                    </button>
+                    <button onclick="attemptExtraPoint('twoPoint')" class="game-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-base sm:text-lg px-6 py-3.5 rounded-2xl border-2 border-yellow-100">
+                        🔥 Go For 2 Points (+2 Pts • 50% Risky)
+                    </button>
+                </div>
+
+                <button id="continueDriveBtn" onclick="continueAfterEvent()" class="game-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-lg sm:text-xl px-8 py-3.5 rounded-2xl border-2 border-emerald-200">
+                    Next Play ➡️
+                </button>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="max-w-5xl w-full mx-auto text-center text-xs text-slate-400 mt-3 pb-1">
+        Tip: Use the glowing <span class="text-sky-400 font-bold">Blue Line</span> and <span class="text-yellow-400 font-bold">Yellow Line</span> on the field to help count!
+    </footer>
+
+    <script>
+        /* ==========================================================================
+           GAME STATE & CONFIGURATION (2-PLAYER HEAD-TO-HEAD + RISK/REWARD)
+           ========================================================================== */
+        const state = {
+            // Two-player profiles
+            players: {
+                1: { name: 'Blue Blitz',  color: 'blue', score: 0, touchdowns: 0, drivesCompleted: 0 },
+                2: { name: 'Red Rockets', color: 'red',  score: 0, touchdowns: 0, drivesCompleted: 0 }
+            },
+            activePlayer: 1,       // 1 or 2
+            nextDriveStartSpot: 20,// Can shift if the opponent punted!
+            gameLengthMode: 'drives2', // 'drives2', 'drives3', or 'target14'
+
+            // Drive state
+            ballSpot: 20,          // Current yard line (0 to 100 scale)
+            firstDownTarget: 30,   // Yard line needed for a 1st down
+            down: 1,               // Current down (1, 2, 3, 4)
+
+            // Settings & active math prompt
+            firstDownQuizOn: true, // Asks "Start + 10 = ?" at the start of a new 1st & 10
+            soundOn: true,
+            pendingMath: null,     // Stores active math question { start, delta, answer, type, playName, icon }
+            nextActionAfterEvent: null
+        };
+
+        // Team color themes for dynamic scoreboard & field styling
+        const teamThemes = {
+            blue:    { bg: 'bg-blue-700',    badge: 'bg-blue-600' },
+            emerald: { bg: 'bg-emerald-700', badge: 'bg-emerald-600' },
+            purple:  { bg: 'bg-purple-700',  badge: 'bg-purple-600' },
+            sky:     { bg: 'bg-sky-700',     badge: 'bg-sky-600' },
+            red:     { bg: 'bg-red-700',     badge: 'bg-red-600' },
+            amber:   { bg: 'bg-amber-600',   badge: 'bg-amber-500' },
+            orange:  { bg: 'bg-orange-700',  badge: 'bg-orange-600' },
+            pink:    { bg: 'bg-pink-700',    badge: 'bg-pink-600' }
+        };
+
+        // 4 Strategic Risk-Reward Plays (Choices truly matter!)
+        const strategicPlaybook = [
+            {
+                id: 'power_dive',
+                name: 'Power Dive',
+                subtitle: 'Safe Inside Run',
+                icon: '🛡️',
+                riskLabel: 'SAFE • 85% Success',
+                riskBadgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50',
+                rewardLabel: '+2 to +5 yds',
+                successChance: 0.85,
+                winYards: [2, 3, 4, 4, 5],
+                failOutcomes: [
+                    { type: 'zero', yards: 0, text: 'Stuffed at the line! No gain (0 yds).' },
+                    { type: 'loss', yards: -1, text: 'Tackled in the backfield! Lose 1 yard.' }
+                ]
+            },
+            {
+                id: 'short_pass',
+                name: 'Quick Screen',
+                subtitle: 'Balanced Short Pass',
+                icon: '🎯',
+                riskLabel: 'BALANCED • 70% Success',
+                riskBadgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
+                rewardLabel: '+5 to +9 yds',
+                successChance: 0.70,
+                winYards: [5, 6, 7, 8, 9],
+                failOutcomes: [
+                    { type: 'zero', yards: 0, text: 'Pass knocked down! Incomplete (0 yds).' },
+                    { type: 'zero', yards: 0, text: 'Just out of reach! Incomplete (0 yds).' },
+                    { type: 'loss', yards: -2, text: 'Screen blown up! Lose 2 yards.' }
+                ]
+            },
+            {
+                id: 'deep_bomb',
+                name: 'Deep Bomb',
+                subtitle: 'High-Risk Long Pass',
+                icon: '🚀',
+                riskLabel: 'RISKY • 40% Success',
+                riskBadgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+                rewardLabel: '+14 to +25 yds',
+                successChance: 0.40,
+                winYards: [14, 16, 18, 20, 22, 25],
+                failOutcomes: [
+                    { type: 'zero', yards: 0, text: 'Deep ball sails incomplete! (0 yds).' },
+                    { type: 'zero', yards: 0, text: 'Great defense! Pass incomplete (0 yds).' },
+                    { type: 'loss', yards: -5, text: 'QB held it too long—SACKED for -5 yards!' },
+                    { type: 'loss', yards: -7, text: 'Blitzer gets through—SACKED for -7 yards!' },
+                    { type: 'turnover', yards: 0, text: 'PICKED OFF! Interception—Turnover!' }
+                ]
+            },
+            {
+                id: 'trick_play',
+                name: 'Flea Flicker',
+                subtitle: 'Wildcard Boom or Bust',
+                icon: '🎲',
+                riskLabel: 'WILDCARD • 35% Success',
+                riskBadgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/50',
+                rewardLabel: '+18 to +30 yds',
+                successChance: 0.35,
+                winYards: [18, 20, 24, 27, 30],
+                failOutcomes: [
+                    { type: 'loss', yards: -6, text: 'Trick play fooled nobody! Tackled for -6 yards!' },
+                    { type: 'loss', yards: -9, text: 'Bobbled pitch—SACKED for -9 yards!' },
+                    { type: 'turnover', yards: 0, text: 'FUMBLE ON THE PITCH! Defense recovers—Turnover!' }
+                ]
+            }
+        ];
+
+        /* ==========================================================================
+           SOUND EFFECTS ENGINE (Tone.js - Synthesized Stadium Sounds)
+           ========================================================================== */
+        let synth = null;
+        function playSound(type) {
+            if (!state.soundOn) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                }
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+
+                const now = Tone.now();
+                if (type === 'correct') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(['E3', 'Eb3'], '8n', now);
+                } else if (type === 'firstdown') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+                } else if (type === 'touchdown') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+                    synth.triggerAttackRelease(['E5', 'G5', 'C6'], '4n', now + 0.18);
+                } else if (type === 'whistle') {
+                    synth.triggerAttackRelease('A5', '16n', now);
+                } else if (type === 'turnover') {
+                    synth.triggerAttackRelease(['G3', 'Eb3', 'C3'], '8n', now);
+                }
+            } catch (e) {
+                // Fail silently if audio context blocked
+            }
+        }
+
+        /* ==========================================================================
+           SETUP MODAL & MATCH INITIALIZATION
+           ========================================================================== */
+        function openSetupModal() {
+            document.getElementById('setupModal').classList.remove('hidden');
+        }
+
+        function selectSetupColor(playerNum, colorKey) {
+            state.players[playerNum].color = colorKey;
+            updateSetupPreviews();
+        }
+
+        function updateSetupPreviews() {
+            const p1Name = document.getElementById('p1NameInput').value.trim() || 'Blue Blitz';
+            const p2Name = document.getElementById('p2NameInput').value.trim() || 'Red Rockets';
+
+            const p1Badge = document.getElementById('p1PreviewBadge');
+            const p2Badge = document.getElementById('p2PreviewBadge');
+
+            p1Badge.textContent = p1Name.toUpperCase();
+            p2Badge.textContent = p2Name.toUpperCase();
+
+            Object.values(teamThemes).forEach(t => {
+                p1Badge.classList.remove(t.badge);
+                p2Badge.classList.remove(t.badge);
+            });
+            p1Badge.classList.add(teamThemes[state.players[1].color].badge);
+            p2Badge.classList.add(teamThemes[state.players[2].color].badge);
+        }
+
+        function selectGameLength(mode) {
+            state.gameLengthMode = mode;
+            document.querySelectorAll('.len-btn').forEach(btn => {
+                btn.className = 'len-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 text-slate-300 border-2 border-slate-600 hover:bg-slate-700';
+            });
+            const activeBtn = document.getElementById(`lenBtn_${mode}`);
+            if (activeBtn) {
+                activeBtn.className = 'len-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 text-white border-2 border-emerald-300';
+            }
+        }
+
+        function startMatchFromSetup() {
+            state.players[1].name = document.getElementById('p1NameInput').value.trim() || 'Blue Blitz';
+            state.players[2].name = document.getElementById('p2NameInput').value.trim() || 'Red Rockets';
+
+            state.players[1].score = 0;
+            state.players[1].touchdowns = 0;
+            state.players[1].drivesCompleted = 0;
+
+            state.players[2].score = 0;
+            state.players[2].touchdowns = 0;
+            state.players[2].drivesCompleted = 0;
+
+            state.activePlayer = 1;
+            state.nextDriveStartSpot = 20;
+
+            document.getElementById('setupModal').classList.add('hidden');
+            applyTeamColorsToUI();
+            startNewDrive(true);
+        }
+
+        function initField() {
+            const container = document.getElementById('yardLinesContainer');
+            container.innerHTML = '';
+
+            // Draw yard lines every 5 yards, with numbers every 10 yards
+            for (let yard = 5; yard < 100; yard += 5) {
+                const line = document.createElement('div');
+                const isMajor = yard % 10 === 0;
+                line.style.left = `${yard}%`;
+                line.className = isMajor
+                    ? 'absolute top-0 bottom-0 w-0.5 bg-white/75 -translate-x-1/2'
+                    : 'absolute top-2 bottom-2 w-px bg-white/30 -translate-x-1/2';
+
+                if (isMajor) {
+                    const label = document.createElement('span');
+                    label.textContent = yard;
+                    label.className = 'absolute bottom-1 left-1/2 -translate-x-1/2 text-[10px] sm:text-xs font-extrabold text-white/90 scoreboard-font';
+                    line.appendChild(label);
+                }
+                container.appendChild(line);
+            }
+
+            updateSetupPreviews();
+            applyTeamColorsToUI();
+            startNewDrive(true);
+        }
+
+        /* ==========================================================================
+           DRIVE & POSSESSION MANAGEMENT
+           ========================================================================== */
+        function startNewDrive(skipTargetQuiz = false) {
+            state.ballSpot = state.nextDriveStartSpot || 20;
+            state.nextDriveStartSpot = 20; // Reset default for subsequent drives
+            state.firstDownTarget = Math.min(100, state.ballSpot + 10);
+            state.down = 1;
+
+            applyTeamColorsToUI();
+            updateFieldVisuals();
+            updateScoreboard();
+
+            const activeP = state.players[state.activePlayer];
+            if (!skipTargetQuiz && state.firstDownQuizOn && state.ballSpot <= 90) {
+                promptFirstDownTargetQuiz();
+            } else {
+                showPlayCallScreen(`${activeP.name}'s Drive starts on the ${state.ballSpot}-yard line! Pick your play.`);
+            }
+        }
+
+        function finishDriveAndSwitchPossession(endTitle, endEmoji, endSummary) {
+            const currentP = state.players[state.activePlayer];
+            currentP.drivesCompleted += 1;
+            updateScoreboard();
+
+            // Check if the match is over!
+            if (checkMatchOver()) {
+                showMatchOverScreen();
+                return;
+            }
+
+            // Switch to the other player
+            const nextPlayerNum = state.activePlayer === 1 ? 2 : 1;
+            const nextP = state.players[nextPlayerNum];
+            const startSpot = state.nextDriveStartSpot || 20;
+
+            showDriveResult(
+                endEmoji,
+                endTitle,
+                `${endSummary} Next up: Player ${nextPlayerNum} (${nextP.name}) starts at the ${startSpot}-yard line!`,
+                `Start Player ${nextPlayerNum}'s Drive 🏈`,
+                false,
+                () => {
+                    state.activePlayer = nextPlayerNum;
+                    startNewDrive(false);
+                }
+            );
+        }
+
+        function checkMatchOver() {
+            const p1 = state.players[1];
+            const p2 = state.players[2];
+
+            if (state.gameLengthMode === 'target14') {
+                // Only end once both players have had equal drives AND someone has >= 14 points
+                if (p1.drivesCompleted === p2.drivesCompleted && (p1.score >= 14 || p2.score >= 14) && p1.score !== p2.score) {
+                    return true;
+                }
+                return false;
+            }
+
+            const maxDrives = state.gameLengthMode === 'drives3' ? 3 : 2;
+            return p1.drivesCompleted >= maxDrives && p2.drivesCompleted >= maxDrives;
+        }
+
+        function showMatchOverScreen() {
+            playSound('touchdown');
+            triggerConfetti(160);
+
+            const p1 = state.players[1];
+            const p2 = state.players[2];
+
+            let headline = "IT'S A TIE GAME! 🤝";
+            if (p1.score > p2.score) {
+                headline = `🏆 ${p1.name.toUpperCase()} WIN!`;
+            } else if (p2.score > p1.score) {
+                headline = `🏆 ${p2.name.toUpperCase()} WIN!`;
+            }
+
+            showDriveResult(
+                '🏆🎉🏈',
+                headline,
+                `Final Score — ${p1.name}: ${p1.score} pts | ${p2.name}: ${p2.score} pts. Great math coaching by both players!`,
+                'Play Rematch 🔄',
+                false,
+                () => openSetupModal()
+            );
+        }
+
+        /* ==========================================================================
+           OPTIONAL +10 FIRST DOWN TARGET QUIZ
+           ========================================================================== */
+        function promptFirstDownTargetQuiz() {
+            const start = state.ballSpot;
+            const target = Math.min(100, start + 10);
+            state.firstDownTarget = target;
+
+            // Dim yellow line until solved
+            document.getElementById('firstDownLine').style.opacity = '0.2';
+
+            state.pendingMath = {
+                type: 'firstDownTarget',
+                start: start,
+                delta: 10,
+                answer: target
+            };
+
+            document.getElementById('playCallPanel').classList.add('hidden');
+            document.getElementById('snapRevealPanel').classList.add('hidden');
+            document.getElementById('driveResultPanel').classList.add('hidden');
+            document.getElementById('mathSolvePanel').classList.remove('hidden');
+            document.getElementById('mathFeedback').textContent = '';
+
+            document.getElementById('playIcon').textContent = '📏';
+            document.getElementById('playDescription').textContent = 'Move the Chains (+10 Yards)';
+            document.getElementById('mathPromptTitle').textContent = 'Where should we put the Yellow 1st Down Line?';
+
+            document.getElementById('eqStart').textContent = start;
+            document.getElementById('eqOperator').textContent = '+';
+            document.getElementById('eqChangeLabel').textContent = '1st Down';
+            document.getElementById('eqChange').textContent = '10';
+            document.getElementById('eqAnswerBox').textContent = '?';
+
+            document.getElementById('countingHelper').innerHTML =
+                `💡 Tip: A First Down is always <strong>10 yards</strong> ahead! Add 10 to <strong class="text-sky-300">${start}</strong>.`;
+
+            renderAnswerChoices(target);
+        }
+
+        /* ==========================================================================
+           STRATEGIC PLAYBOOK & RANDOM OUTCOME ENGINE
+           ========================================================================== */
+        function showPlayCallScreen(message) {
+            document.getElementById('firstDownLine').style.opacity = '1';
+            document.getElementById('playPreviewBar').classList.add('hidden');
+            document.getElementById('snapRevealPanel').classList.add('hidden');
+            document.getElementById('mathSolvePanel').classList.add('hidden');
+            document.getElementById('driveResultPanel').classList.add('hidden');
+            document.getElementById('playCallPanel').classList.remove('hidden');
+
+            if (message) {
+                document.getElementById('statusMessage').textContent = message;
+            }
+
+            // Show 4th Down Coaching Bar if on 4th Down
+            const fourthBar = document.getElementById('fourthDownBar');
+            if (state.down === 4) {
+                fourthBar.classList.remove('hidden');
+                const fgPct = calculateFieldGoalOdds(state.ballSpot);
+                document.getElementById('fgOddsLabel').textContent = `${Math.round(fgPct * 100)}%`;
+                const fgBtn = document.getElementById('kickFgBtn');
+                if (state.ballSpot < 45) {
+                    fgBtn.disabled = true;
+                    document.getElementById('fgOddsLabel').textContent = 'Too Far';
+                } else {
+                    fgBtn.disabled = false;
+                }
+            } else {
+                fourthBar.classList.add('hidden');
+            }
+
+            renderStrategicPlaybook();
+        }
+
+        function renderStrategicPlaybook() {
+            const grid = document.getElementById('playbookGrid');
+            grid.innerHTML = '';
+
+            strategicPlaybook.forEach(play => {
+                const btn = document.createElement('button');
+                btn.className = 'game-btn bg-slate-900 hover:bg-slate-800 border-2 border-slate-600 hover:border-amber-300 rounded-2xl p-3.5 flex flex-col items-center justify-between text-center';
+                btn.onclick = () => callStrategicPlay(play);
+                btn.innerHTML = `
+                    <div class="w-full flex flex-col items-center">
+                        <span class="text-3xl sm:text-4xl mb-1">${play.icon}</span>
+                        <span class="font-extrabold text-white text-base sm:text-lg leading-tight">${play.name}</span>
+                        <span class="text-xs text-slate-400 mb-2">${play.subtitle}</span>
+                    </div>
+                    <div class="w-full flex flex-col gap-1.5 mt-1">
+                        <span class="px-2 py-1 rounded-lg border text-[11px] font-bold ${play.riskBadgeClass}">
+                            ${play.riskLabel}
+                        </span>
+                        <span class="px-2 py-1 rounded-lg bg-slate-800 text-amber-300 scoreboard-font font-extrabold text-xs sm:text-sm">
+                            Reward: ${play.rewardLabel}
+                        </span>
+                    </div>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        function callStrategicPlay(play) {
+            playSound('whistle');
+
+            // Roll true randomness against the play's success probability
+            const roll = Math.random();
+            const isSuccess = roll <= play.successChance;
+
+            let outcomeType = 'gain';
+            let yardsChange = 0;
+            let outcomeHeadline = '';
+
+            if (isSuccess) {
+                yardsChange = play.winYards[Math.floor(Math.random() * play.winYards.length)];
+                outcomeHeadline = `${play.icon} ${play.name} WORKS! +${yardsChange} Yards!`;
+            } else {
+                const fail = play.failOutcomes[Math.floor(Math.random() * play.failOutcomes.length)];
+                outcomeType = fail.type;
+                yardsChange = fail.yards;
+                outcomeHeadline = fail.text;
+            }
+
+            // Show exciting snap/outcome reveal briefly before math or down change
+            document.getElementById('playCallPanel').classList.add('hidden');
+            document.getElementById('snapRevealPanel').classList.remove('hidden');
+            document.getElementById('snapSpinnerIcon').textContent = play.icon;
+            document.getElementById('snapHeadline').textContent = `CALLING ${play.name.toUpperCase()}...`;
+            document.getElementById('snapSubtext').textContent = 'Hut! Hut! Hike!';
+
+            setTimeout(() => {
+                document.getElementById('snapHeadline').textContent = outcomeHeadline;
+                document.getElementById('snapSubtext').textContent =
+                    outcomeType === 'turnover' ? 'Oh no! Changing possession!' :
+                    yardsChange === 0 ? 'No yardage change on the play.' :
+                    'Calculate the new yard line to move the ball!';
+
+                setTimeout(() => {
+                    document.getElementById('snapRevealPanel').classList.add('hidden');
+
+                    if (outcomeType === 'turnover') {
+                        playSound('turnover');
+                        state.nextDriveStartSpot = Math.max(20, 100 - state.ballSpot);
+                        finishDriveAndSwitchPossession(
+                            'TURNOVER! 😱',
+                            '🚨🏈',
+                            outcomeHeadline
+                        );
+                    } else if (yardsChange === 0) {
+                        // Incomplete pass or 0-yard stuff: no math needed, advance down!
+                        playSound('wrong');
+                        advanceDownWithoutMovement(outcomeHeadline);
+                    } else {
+                        // Positive or negative yardage -> Launch visual math equation!
+                        launchYardageMathEquation(play, yardsChange, outcomeHeadline);
+                    }
+                }, 1150);
+            }, 650);
+        }
+
+        function advanceDownWithoutMovement(reasonText) {
+            if (state.down < 4) {
+                state.down += 1;
+                updateScoreboard();
+                const yardsLeft = state.firstDownTarget - state.ballSpot;
+                showPlayCallScreen(`${reasonText} Now it's ${getOrdinal(state.down)} & ${yardsLeft}.`);
+            } else {
+                playSound('turnover');
+                state.nextDriveStartSpot = Math.max(20, 100 - state.ballSpot);
+                finishDriveAndSwitchPossession(
+                    'TURNOVER ON DOWNS!',
+                    '🛡️🔄',
+                    `${reasonText} All 4 downs used!`
+                );
+            }
+        }
+
+        function launchYardageMathEquation(play, deltaYards, headlineText) {
+            const start = state.ballSpot;
+            const rawTarget = start + deltaYards;
+            const clampedTarget = Math.max(1, Math.min(100, rawTarget));
+            const actualDelta = clampedTarget - start;
+
+            // If ball was already at 1 and lost yards so actualDelta === 0, advance down cleanly
+            if (actualDelta === 0) {
+                advanceDownWithoutMovement(headlineText);
+                return;
+            }
+
+            state.pendingMath = {
+                type: 'playMove',
+                start: start,
+                delta: actualDelta,
+                answer: clampedTarget,
+                playName: play.name,
+                icon: play.icon
+            };
+
+            // Show dashed preview bar on the field so visual learners see the jump!
+            const previewBar = document.getElementById('playPreviewBar');
+            const leftPct = Math.min(start, clampedTarget);
+            const widthPct = Math.abs(actualDelta);
+            previewBar.style.left = `${leftPct}%`;
+            previewBar.style.width = `${widthPct}%`;
+            previewBar.classList.remove('hidden');
+
+            // Switch UI to Math Equation Solver
+            document.getElementById('mathSolvePanel').classList.remove('hidden');
+            document.getElementById('mathFeedback').textContent = '';
+
+            const isGain = actualDelta > 0;
+            document.getElementById('playIcon').textContent = play.icon;
+            document.getElementById('playDescription').textContent = headlineText;
+            document.getElementById('mathPromptTitle').textContent = 'Solve the play to move the football!';
+
+            document.getElementById('eqStart').textContent = start;
+            document.getElementById('eqOperator').textContent = isGain ? '+' : '−';
+            document.getElementById('eqChangeLabel').textContent = isGain ? 'Gain' : 'Loss';
+            document.getElementById('eqChangeLabel').className = `text-[11px] uppercase font-bold ${isGain ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('eqChange').textContent = Math.abs(actualDelta);
+            document.getElementById('eqChange').className = `scoreboard-font text-3xl sm:text-5xl font-extrabold ${isGain ? 'text-emerald-300' : 'text-rose-300'}`;
+            document.getElementById('eqAnswerBox').textContent = '?';
+
+            if (clampedTarget === 100 && rawTarget > 100) {
+                document.getElementById('countingHelper').innerHTML =
+                    `💡 Tip: That's enough to reach the endzone at <strong>100</strong>!`;
+            } else if (isGain) {
+                document.getElementById('countingHelper').innerHTML =
+                    `💡 Tip: Start at <strong class="text-sky-300">${start}</strong> and count forward <strong class="text-emerald-300">${actualDelta}</strong> along the white dotted bar!`;
+            } else {
+                document.getElementById('countingHelper').innerHTML =
+                    `💡 Tip: Loss of yards! Start at <strong class="text-sky-300">${start}</strong> and count backward <strong class="text-rose-300">${Math.abs(actualDelta)}</strong>.`;
+            }
+
+            renderAnswerChoices(clampedTarget);
+        }
+
+        /* ==========================================================================
+           4TH DOWN SPECIAL ACTIONS (FIELD GOAL & PUNT)
+           ========================================================================== */
+        function calculateFieldGoalOdds(yardLine) {
+            if (yardLine >= 85) return 0.90;
+            if (yardLine >= 75) return 0.80;
+            if (yardLine >= 65) return 0.65;
+            if (yardLine >= 55) return 0.50;
+            return 0.35;
+        }
+
+        function attemptFieldGoal() {
+            playSound('whistle');
+            const odds = calculateFieldGoalOdds(state.ballSpot);
+            const isGood = Math.random() <= odds;
+            const activeP = state.players[state.activePlayer];
+
+            if (isGood) {
+                playSound('firstdown');
+                triggerConfetti(50);
+                activeP.score += 3;
+                updateScoreboard();
+                state.nextDriveStartSpot = 20;
+                finishDriveAndSwitchPossession(
+                    'FIELD GOAL IS GOOD! +3 PTS! 🥅',
+                    '🙌🏈',
+                    `${activeP.name} drills the kick from the ${state.ballSpot}-yard line for 3 points!`
+                );
+            } else {
+                playSound('turnover');
+                state.nextDriveStartSpot = Math.max(20, 100 - state.ballSpot);
+                finishDriveAndSwitchPossession(
+                    'MISSED FIELD GOAL! ❌',
+                    '😬🥅',
+                    `Wide right! No points scored.`
+                );
+            }
+        }
+
+        function executePunt() {
+            playSound('whistle');
+            // Punt pushes the opponent back ~35-45 yards (clamped so they start between 10 and 35)
+            const puntDistance = 35 + Math.floor(Math.random() * 11);
+            const opponentStart = Math.max(10, Math.min(35, 100 - (state.ballSpot + puntDistance)));
+            state.nextDriveStartSpot = opponentStart;
+
+            finishDriveAndSwitchPossession(
+                'PUNT AWAY! 🦶🏈',
+                '💨🏈',
+                `Great punt! Pinned the opponent back at their own ${opponentStart}-yard line!`
+            );
+        }
+
+        /* ==========================================================================
+           MATH ANSWER CHECKING & PLAY EXECUTION
+           ========================================================================== */
+        function renderAnswerChoices(correctAnswer) {
+            const grid = document.getElementById('answerButtonsGrid');
+            grid.innerHTML = '';
+
+            const choices = new Set([correctAnswer]);
+            const offsets = [-2, -1, 1, 2, 3, -3, 10, -10];
+            while (choices.size < 4) {
+                const offset = offsets[Math.floor(Math.random() * offsets.length)];
+                const candidate = correctAnswer + offset;
+                if (candidate >= 1 && candidate <= 100 && candidate !== correctAnswer) {
+                    choices.add(candidate);
+                }
+            }
+
+            const sortedChoices = Array.from(choices).sort((a, b) => a - b);
+
+            sortedChoices.forEach(num => {
+                const btn = document.createElement('button');
+                btn.className = 'game-btn scoreboard-font bg-slate-700 hover:bg-indigo-600 text-white text-2xl sm:text-3xl font-extrabold py-4 rounded-2xl border-2 border-slate-500';
+                btn.textContent = num;
+                btn.onclick = () => checkMathAnswer(num, btn);
+                grid.appendChild(btn);
+            });
+        }
+
+        function checkMathAnswer(selectedNum, btnElement) {
+            const problem = state.pendingMath;
+            if (!problem) return;
+
+            if (selectedNum === problem.answer) {
+                playSound('correct');
+                document.getElementById('eqAnswerBox').textContent = selectedNum;
+                btnElement.classList.remove('bg-slate-700', 'border-slate-500');
+                btnElement.classList.add('bg-emerald-500', 'text-slate-950', 'border-emerald-200');
+
+                document.querySelectorAll('#answerButtonsGrid button').forEach(b => b.disabled = true);
+
+                setTimeout(() => {
+                    if (problem.type === 'firstDownTarget') {
+                        document.getElementById('firstDownLine').style.opacity = '1';
+                        updateFieldVisuals();
+                        updateScoreboard();
+                        showPlayCallScreen(`Great job! Yellow 1st Down line is set at ${selectedNum}!`);
+                    } else {
+                        executePlayMovement(selectedNum);
+                    }
+                }, 650);
+            } else {
+                playSound('wrong');
+                btnElement.classList.add('shake', 'bg-rose-900/80', 'border-rose-500');
+                btnElement.disabled = true;
+                const hintDirection = selectedNum < problem.answer ? 'higher' : 'lower';
+                document.getElementById('mathFeedback').textContent =
+                    `Good try! Look at the field line—the answer is a little ${hintDirection} than ${selectedNum}. Try again!`;
+                setTimeout(() => btnElement.classList.remove('shake'), 400);
+            }
+        }
+
+        function executePlayMovement(newSpot) {
+            state.ballSpot = newSpot;
+            document.getElementById('playPreviewBar').classList.add('hidden');
+
+            // Animate football bounce
+            const ballEl = document.getElementById('footballIcon');
+            ballEl.classList.remove('football-bounce');
+            void ballEl.offsetWidth;
+            ballEl.classList.add('football-bounce');
+
+            updateFieldVisuals();
+            updateScoreboard();
+
+            if (state.ballSpot >= 100) {
+                handleTouchdown();
+            } else if (state.ballSpot >= state.firstDownTarget) {
+                handleFirstDown();
+            } else if (state.down < 4) {
+                state.down += 1;
+                updateScoreboard();
+                const yardsLeft = state.firstDownTarget - state.ballSpot;
+                showPlayCallScreen(`Nice play! Now it's ${getOrdinal(state.down)} & ${yardsLeft}.`);
+            } else {
+                playSound('turnover');
+                state.nextDriveStartSpot = Math.max(20, 100 - state.ballSpot);
+                finishDriveAndSwitchPossession(
+                    'TURNOVER ON DOWNS!',
+                    '🛡️🔄',
+                    `Used all 4 downs and reached the ${state.ballSpot}-yard line.`
+                );
+            }
+        }
+
+        function handleFirstDown() {
+            playSound('firstdown');
+            triggerConfetti(40);
+
+            state.down = 1;
+            state.firstDownTarget = Math.min(100, state.ballSpot + 10);
+            updateScoreboard();
+
+            showDriveResult(
+                '⛓️🎉',
+                'FIRST DOWN!',
+                `You reached the yellow line at ${state.ballSpot}! Chains reset to 1st & 10.`,
+                'Keep Driving ➡️',
+                false,
+                () => {
+                    updateFieldVisuals();
+                    if (state.firstDownQuizOn && state.ballSpot < 90) {
+                        promptFirstDownTargetQuiz();
+                    } else {
+                        showPlayCallScreen(`1st & 10 on the ${state.ballSpot}-yard line!`);
+                    }
+                }
+            );
+        }
+
+        function handleTouchdown() {
+            playSound('touchdown');
+            triggerConfetti(120);
+
+            const activeP = state.players[state.activePlayer];
+            activeP.score += 6;
+            activeP.touchdowns += 1;
+            updateScoreboard();
+
+            showDriveResult(
+                '🏆🏈🔥',
+                `TOUCHDOWN ${activeP.name.toUpperCase()}! (+6 PTS)`,
+                'Choose your Extra Point play below!',
+                '',
+                true,
+                null
+            );
+        }
+
+        function attemptExtraPoint(choice) {
+            const activeP = state.players[state.activePlayer];
+            state.nextDriveStartSpot = 20;
+
+            if (choice === 'kick') {
+                const isGood = Math.random() <= 0.90;
+                if (isGood) {
+                    playSound('firstdown');
+                    activeP.score += 1;
+                    updateScoreboard();
+                    finishDriveAndSwitchPossession(
+                        'EXTRA POINT GOOD! (+7 TOTAL) 🙌',
+                        '✅🏈',
+                        `${activeP.name} nails the extra point!`
+                    );
+                } else {
+                    playSound('wrong');
+                    finishDriveAndSwitchPossession(
+                        'EXTRA POINT MISSED! (+6 TOTAL) 😬',
+                        '❌🏈',
+                        `Doink off the upright! Still 6 points for the TD.`
+                    );
+                }
+            } else {
+                const isGood = Math.random() <= 0.50;
+                if (isGood) {
+                    playSound('touchdown');
+                    triggerConfetti(80);
+                    activeP.score += 2;
+                    updateScoreboard();
+                    finishDriveAndSwitchPossession(
+                        '2-POINT CONVERSION GOOD! (+8 TOTAL) 🔥',
+                        '💪🏈',
+                        `Gutsy call! ${activeP.name} powers into the endzone for 2 bonus points!`
+                    );
+                } else {
+                    playSound('wrong');
+                    finishDriveAndSwitchPossession(
+                        '2-POINT TRY STOPPED! (+6 TOTAL) 🛡️',
+                        '🛑🏈',
+                        `Defense holds on the 2-point try! Still 6 points for the TD.`
+                    );
+                }
+            }
+        }
+
+        function showDriveResult(emoji, title, subtitle, btnText, showExtraPointBtns, callback) {
+            document.getElementById('playCallPanel').classList.add('hidden');
+            document.getElementById('snapRevealPanel').classList.add('hidden');
+            document.getElementById('mathSolvePanel').classList.add('hidden');
+            document.getElementById('driveResultPanel').classList.remove('hidden');
+
+            document.getElementById('resultEmoji').textContent = emoji;
+            document.getElementById('resultTitle').textContent = title;
+            document.getElementById('resultSubtitle').textContent = subtitle;
+
+            const epDiv = document.getElementById('extraPointChoices');
+            const contBtn = document.getElementById('continueDriveBtn');
+
+            if (showExtraPointBtns) {
+                epDiv.classList.remove('hidden');
+                contBtn.classList.add('hidden');
+            } else {
+                epDiv.classList.add('hidden');
+                contBtn.classList.remove('hidden');
+                contBtn.textContent = btnText;
+            }
+
+            state.nextActionAfterEvent = callback;
+        }
+
+        function continueAfterEvent() {
+            if (state.nextActionAfterEvent) {
+                state.nextActionAfterEvent();
+            }
+        }
+
+        /* ==========================================================================
+           UI & VISUAL UPDATES
+           ========================================================================== */
+        function applyTeamColorsToUI() {
+            const p1 = state.players[1];
+            const p2 = state.players[2];
+            const activeP = state.players[state.activePlayer];
+
+            const p1Card = document.getElementById('p1ScoreCard');
+            const p2Card = document.getElementById('p2ScoreCard');
+            const banner = document.getElementById('possessionBanner');
+            const leftEz = document.getElementById('leftEndzone');
+            const rightEz = document.getElementById('rightEndzone');
+
+            Object.values(teamThemes).forEach(t => {
+                p1Card.classList.remove(t.bg);
+                p2Card.classList.remove(t.bg);
+                banner.classList.remove(t.bg);
+                leftEz.classList.remove(t.bg);
+                rightEz.classList.remove(t.bg);
+            });
+
+            p1Card.classList.add(teamThemes[p1.color].bg);
+            p2Card.classList.add(teamThemes[p2.color].bg);
+
+            const activeBg = teamThemes[activeP.color].bg;
+            banner.classList.add(activeBg);
+            leftEz.classList.add(activeBg);
+            rightEz.classList.add(activeBg);
+
+            // Highlight active player's scoreboard card
+            if (state.activePlayer === 1) {
+                p1Card.classList.add('border-amber-300');
+                p1Card.classList.remove('border-transparent', 'opacity-75');
+                p2Card.classList.remove('border-amber-300');
+                p2Card.classList.add('border-transparent', 'opacity-75');
+                document.getElementById('p1PossessionPill').classList.remove('hidden');
+                document.getElementById('p2PossessionPill').classList.add('hidden');
+            } else {
+                p2Card.classList.add('border-amber-300');
+                p2Card.classList.remove('border-transparent', 'opacity-75');
+                p1Card.classList.remove('border-amber-300');
+                p1Card.classList.add('border-transparent', 'opacity-75');
+                document.getElementById('p2PossessionPill').classList.remove('hidden');
+                document.getElementById('p1PossessionPill').classList.add('hidden');
+            }
+
+            const driveNum = activeP.drivesCompleted + 1;
+            document.getElementById('possessionBannerText').textContent =
+                `PLAYER ${state.activePlayer} (${activeP.name.toUpperCase()}) ON OFFENSE — DRIVE #${driveNum}`;
+            document.getElementById('leftEndzoneText').textContent = activeP.name.toUpperCase();
+        }
+
+        function updateFieldVisuals() {
+            document.getElementById('scrimmageLine').style.left = `${state.ballSpot}%`;
+            document.getElementById('firstDownLine').style.left = `${state.firstDownTarget}%`;
+            document.getElementById('footballIcon').style.left = `${state.ballSpot}%`;
+            document.getElementById('ballBadge').textContent = state.ballSpot;
+        }
+
+        function updateScoreboard() {
+            const p1 = state.players[1];
+            const p2 = state.players[2];
+
+            document.getElementById('p1NameDisplay').textContent = p1.name;
+            document.getElementById('p1ScoreDisplay').textContent = p1.score;
+            document.getElementById('p2NameDisplay').textContent = p2.name;
+            document.getElementById('p2ScoreDisplay').textContent = p2.score;
+
+            const maxDrivesLabel = state.gameLengthMode === 'target14'
+                ? 'First to 14'
+                : `of ${state.gameLengthMode === 'drives3' ? 3 : 2}`;
+
+            const p1DriveText = state.gameLengthMode === 'target14'
+                ? `Drives: ${p1.drivesCompleted} • 1st to 14`
+                : `Drive ${Math.min(p1.drivesCompleted + (state.activePlayer === 1 ? 1 : 0), state.gameLengthMode === 'drives3' ? 3 : 2)} ${maxDrivesLabel}`;
+            const p2DriveText = state.gameLengthMode === 'target14'
+                ? `Drives: ${p2.drivesCompleted} • 1st to 14`
+                : `Drive ${Math.min(p2.drivesCompleted + (state.activePlayer === 2 ? 1 : 0), state.gameLengthMode === 'drives3' ? 3 : 2)} ${maxDrivesLabel}`;
+
+            document.getElementById('p1DrivesDisplay').textContent = p1DriveText;
+            document.getElementById('p2DrivesDisplay').textContent = p2DriveText;
+
+            const yardsToGo = Math.max(0, state.firstDownTarget - state.ballSpot);
+            const isGoalToGo = state.firstDownTarget === 100;
+            const distanceLabel = isGoalToGo ? 'Goal' : yardsToGo;
+
+            document.getElementById('downDisplay').textContent = `${getOrdinal(state.down)} & ${distanceLabel}`;
+            document.getElementById('yardsToGoHelper').textContent = `Need ${yardsToGo} yd${yardsToGo === 1 ? '' : 's'}`;
+            document.getElementById('ballSpotDisplay').textContent = state.ballSpot;
+            document.getElementById('targetLineDisplay').textContent = state.firstDownTarget;
+        }
+
+        function getOrdinal(n) {
+            return ['1st', '2nd', '3rd', '4th'][n - 1] || `${n}th`;
+        }
+
+        /* ==========================================================================
+           GLOBAL TOGGLES
+           ========================================================================== */
+        function toggleFirstDownQuiz() {
+            state.firstDownQuizOn = !state.firstDownQuizOn;
+            const btn = document.getElementById('toggleTargetBtn');
+            btn.textContent = `🎯 +10 Target Quiz: ${state.firstDownQuizOn ? 'ON' : 'OFF'}`;
+            btn.className = state.firstDownQuizOn
+                ? 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 transition'
+                : 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-700 hover:bg-slate-600 text-slate-300 border border-slate-500 transition';
+        }
+
+        function toggleSound() {
+            state.soundOn = !state.soundOn;
+            document.getElementById('soundBtn').textContent = state.soundOn ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+        }
+
+        function triggerConfetti(particleCount) {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: particleCount,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }
+        }
+
+        // Launch game on page load
+        window.onload = initField;
+    </script>
+</body>
+</html>
